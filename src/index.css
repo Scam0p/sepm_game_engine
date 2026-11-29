@@ -1,0 +1,120 @@
+@import '@fontsource/anton/400.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/barlow-condensed/800.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/700.css';
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Anton', 'Barlow Condensed', sans-serif;
+  --font-title: 'Barlow Condensed', 'Space Grotesk', sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-grotesk: 'Space Grotesk', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --color-obsidian: #05060A;
+  --color-navy: #0C111E;
+  --color-raised: #141C2E;
+  --color-powerhouse: #DE0202;
+  --color-electric: #2563EB;
+  --color-sky: #38BDF8;
+  --color-gold: #F5B82E;
+  --color-ink: #F4F6FA;
+  --color-slate: #B8C1D4;
+  --color-emerald: #22C55E;
+}
+
+@layer base {
+  html {
+    background-color: #05060A;
+    color: #F4F6FA;
+    font-family: 'Inter', system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100svh;
+    background-color: #05060A;
+    color: #F4F6FA;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #38BDF8;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Studio stage background — architectural dark spotlight without noisy blobs */
+.studio-backdrop {
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(18, 28, 52, 0.72) 0%, rgba(5, 6, 10, 0) 70%),
+    linear-gradient(180deg, #070911 0%, #05060A 55%, #040508 100%);
+}
+
+.studio-backdrop-crimson {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(120, 8, 14, 0.24) 0%, rgba(5, 6, 10, 0) 68%),
+    radial-gradient(ellipse 65% 40% at 50% 100%, rgba(18, 28, 52, 0.45) 0%, rgba(5, 6, 10, 0) 70%),
+    #05060A;
+}
+
+.studio-backdrop-electric {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(30, 64, 175, 0.26) 0%, rgba(5, 6, 10, 0) 68%),
+    radial-gradient(ellipse 65% 40% at 50% 100%, rgba(15, 23, 42, 0.5) 0%, rgba(5, 6, 10, 0) 70%),
+    #05060A;
+}
+
+.studio-backdrop-gold {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 10%, rgba(245, 184, 46, 0.16) 0%, rgba(5, 6, 10, 0) 65%),
+    radial-gradient(ellipse 70% 45% at 50% 95%, rgba(222, 2, 2, 0.14) 0%, rgba(5, 6, 10, 0) 70%),
+    #05060A;
+}
+
+/* Subtle architectural broadcast stage hairline grid */
+.studio-grid {
+  background-image:
+    linear-gradient(to right, rgba(244, 246, 250, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 246, 250, 0.035) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
