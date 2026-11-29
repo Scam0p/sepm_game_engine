@@ -90,7 +90,7 @@ export function TeamsScorePanel() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {state.teams.map((team) => {
           const rankInfo = ranked.find((r) => r.id === team.id)
-          const total = team.round1Score + team.round2Score
+          const total = team.round1Score + team.round2Score + team.round3Score
           const isActive = team.id === state.activeTeamId
 
           return (
@@ -176,11 +176,15 @@ export function TeamsScorePanel() {
                 </div>
               </div>
 
-              {/* Round 1 & Round 2 Score Controls */}
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(['round1', 'round2'] as const).map((roundKey) => {
+              {/* Round 1, Round 2 & Round 3 Score Controls */}
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(['round1', 'round2', 'round3'] as const).map((roundKey) => {
                   const val =
-                    roundKey === 'round1' ? team.round1Score : team.round2Score
+                    roundKey === 'round1'
+                      ? team.round1Score
+                      : roundKey === 'round2'
+                        ? team.round2Score
+                        : team.round3Score
                   return (
                     <div
                       key={roundKey}
@@ -188,7 +192,11 @@ export function TeamsScorePanel() {
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-[11px] font-bold tracking-wider text-[#B8C1D4] uppercase">
-                          {roundKey === 'round1' ? 'Round 01' : 'Round 02'}
+                          {roundKey === 'round1'
+                            ? 'Round 01'
+                            : roundKey === 'round2'
+                              ? 'Round 02'
+                              : 'Round 03'}
                         </span>
                         <input
                           type="number"
@@ -203,12 +211,12 @@ export function TeamsScorePanel() {
                               value: Number(e.target.value) || 0,
                             })
                           }
-                          className="h-8 w-24 rounded border border-white/15 bg-[#141C2E] px-2 text-right font-mono text-base font-bold text-[#F4F6FA] tabular-nums"
+                          className="h-8 w-20 rounded border border-white/15 bg-[#141C2E] px-2 text-right font-mono text-sm font-bold text-[#F4F6FA] tabular-nums"
                         />
                       </div>
 
-                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                        {[-100, -25, 25, 100].map((delta) => (
+                      <div className="mt-2.5 flex items-center justify-between gap-1">
+                        {[-100, -50, 50, 100].map((delta) => (
                           <button
                             key={delta}
                             type="button"
@@ -221,12 +229,12 @@ export function TeamsScorePanel() {
                                 reason: 'Manual adjust',
                               })
                             }
-                            className="inline-flex h-7 flex-1 items-center justify-center gap-0.5 rounded border border-white/12 bg-[#141C2E] font-mono text-[11px] font-semibold text-[#F4F6FA] hover:border-white/30"
+                            className="inline-flex h-7 flex-1 items-center justify-center gap-0.5 rounded border border-white/12 bg-[#141C2E] font-mono text-[10px] font-semibold text-[#F4F6FA] hover:border-white/30"
                           >
                             {delta > 0 ? (
-                              <Plus className="h-3 w-3 text-[#4ADE80]" />
+                              <Plus className="h-2.5 w-2.5 text-[#4ADE80]" />
                             ) : (
-                              <Minus className="h-3 w-3 text-[#FF8080]" />
+                              <Minus className="h-2.5 w-2.5 text-[#FF8080]" />
                             )}
                             {Math.abs(delta)}
                           </button>

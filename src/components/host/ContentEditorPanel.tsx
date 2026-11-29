@@ -17,15 +17,19 @@ import type {
   Round1Question,
   Round2PointTier,
   Round2Question,
+  Round3MatchId,
+  Round3OptionKey,
+  Round3Question,
 } from '../../types/game'
 import { createId } from '../../utils/gameHelpers'
 import { ConfirmModal } from '../shared/ConfirmModal'
 
 export function ContentEditorPanel() {
   const { state, dispatch, playLocalCue } = useGame()
-  const [editorTab, setEditorTab] = useState<'round1' | 'round2' | 'backup'>(
+  const [editorTab, setEditorTab] = useState<'round1' | 'round2' | 'round3' | 'backup'>(
     'round1',
   )
+  const [r3SetTab, setR3SetTab] = useState<Round3MatchId>(1)
   const [selectedR1Id, setSelectedR1Id] = useState<string>(
     state.round1Questions[0]?.id ?? '',
   )
@@ -34,6 +38,7 @@ export function ContentEditorPanel() {
   const [deleteConfirm, setDeleteConfirm] = useState<
     | { type: 'r1'; id: string; label: string }
     | { type: 'r2'; id: string; label: string }
+    | { type: 'r3'; id: string; label: string }
     | { type: 'reset-scores' }
     | { type: 'factory-reset' }
     | null
@@ -87,6 +92,7 @@ export function ContentEditorPanel() {
       round1Questions: state.round1Questions,
       round2Categories: state.round2Categories,
       round2Questions: state.round2Questions,
+      round3Questions: state.round3Questions,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json',
@@ -112,9 +118,10 @@ export function ContentEditorPanel() {
       const data = parsed as Record<string, unknown>
       if (
         !Array.isArray(data.round1Questions) &&
-        !Array.isArray(data.round2Questions)
+        !Array.isArray(data.round2Questions) &&
+        !Array.isArray(data.round3Questions)
       ) {
-        throw new Error('Missing round1Questions or round2Questions array')
+        throw new Error('Missing round1Questions, round2Questions, or round3Questions array')
       }
       dispatch({
         type: 'IMPORT_GAME_DATA',
@@ -127,6 +134,9 @@ export function ContentEditorPanel() {
             : undefined,
           round2Questions: Array.isArray(data.round2Questions)
             ? (data.round2Questions as Round2Question[])
+            : undefined,
+          round3Questions: Array.isArray(data.round3Questions)
+            ? (data.round3Questions as Round3Question[])
             : undefined,
           teams: Array.isArray(data.teams)
             ? (data.teams as typeof state.teams)
@@ -174,10 +184,21 @@ export function ContentEditorPanel() {
           </button>
           <button
             type="button"
+            onClick={() => setEditorTab('round3')}
+            className={`h-9 rounded-lg px-4 text-xs sm:text-sm font-semibold ${
+              editorTab === 'round3'
+                ? 'bg-[#F5B82E] text-[#05060A]'
+                : 'bg-[#141C2E] text-[#B8C1D4] hover:text-white'
+            }`}
+          >
+            Round 03 Trust Issues ({state.round3Questions.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setEditorTab('backup')}
             className={`h-9 rounded-lg px-4 text-xs sm:text-sm font-semibold ${
               editorTab === 'backup'
-                ? 'bg-[#F5B82E] text-[#05060A]'
+                ? 'bg-white text-[#05060A]'
                 : 'bg-[#141C2E] text-[#B8C1D4] hover:text-white'
             }`}
           >
@@ -699,6 +720,184 @@ export function ContentEditorPanel() {
         </div>
       ) : null}
 
+      {/* ROUND 3 EDITOR */}
+      {editorTab === 'round3' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/12 bg-[#0C111E] p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              {([1, 2] as const).map((setId) => {
+                const count = state.round3Questions.filter(
+                  (q) => q.matchSet === setId,
+                ).length
+                return (
+                  <button
+                    key={setId}
+                    type="button"
+                    onClick={() => setR3SetTab(setId)}
+                    className={`h-9 rounded-lg px-4 text-xs font-bold ${
+                      r3SetTab === setId
+                        ? 'bg-[#F5B82E] text-[#05060A]'
+                        : 'border border-white/15 bg-[#141C2E] text-[#B8C1D4]'
+                    }`}
+                  >
+                    Question Set {setId} — Match {setId} ({count})
+                  </button>
+                )
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({
+                  type: 'R3_ADD_QUESTION',
+                  question: {
+                    matchSet: r3SetTab,
+                    prompt: `New Match ${r3SetTab} question — edit prompt and A/B/C/D options.`,
+                    options: {
+                      A: 'Option A',
+                      B: 'Option B',
+                      C: 'Option C',
+                      D: 'Option D',
+                    },
+                    correctOption: 'A',
+                    explanation: '',
+                  },
+                })
+                playLocalCue('click')
+              }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 text-xs font-bold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Question to Set {r3SetTab}
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {state.round3Questions
+              .filter((q) => q.matchSet === r3SetTab)
+              .map((q, idx) => (
+                <div
+                  key={q.id}
+                  className="rounded-2xl border border-white/12 bg-[#0C111E] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="rounded bg-[#F5B82E]/15 px-2.5 py-1 font-mono text-xs font-bold text-[#F5B82E]">
+                        Set {r3SetTab} • Q{idx + 1} ({idx % 2 === 0 ? 'Team A' : 'Team B'})
+                      </span>
+                      <label className="flex items-center gap-1.5 font-mono text-xs text-[#B8C1D4]">
+                        <span>Correct:</span>
+                        <select
+                          aria-label={`Correct option for Set ${r3SetTab} Q${idx + 1}`}
+                          value={q.correctOption}
+                          onChange={(e) =>
+                            dispatch({
+                              type: 'R3_UPDATE_QUESTION',
+                              questionId: q.id,
+                              patch: {
+                                correctOption: e.target.value as Round3OptionKey,
+                              },
+                            })
+                          }
+                          className="h-8 rounded border border-white/15 bg-[#141C2E] px-2 font-mono text-xs font-bold text-[#4ADE80]"
+                        >
+                          {(['A', 'B', 'C', 'D'] as const).map((opt) => (
+                            <option key={opt} value={opt}>
+                              Option {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={
+                        state.round3Questions.filter((x) => x.matchSet === r3SetTab)
+                          .length <= 1
+                      }
+                      onClick={() =>
+                        setDeleteConfirm({
+                          type: 'r3',
+                          id: q.id,
+                          label: q.prompt,
+                        })
+                      }
+                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DE0202]/40 bg-[#DE0202]/15 px-2.5 text-xs font-medium text-[#FF8080] disabled:opacity-40"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete
+                    </button>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    value={q.prompt}
+                    aria-label={`Set ${r3SetTab} Q${idx + 1} prompt`}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'R3_UPDATE_QUESTION',
+                        questionId: q.id,
+                        patch: { prompt: e.target.value },
+                      })
+                    }
+                    className="w-full rounded-lg border border-white/12 bg-[#080C16] p-2.5 text-sm text-[#F4F6FA]"
+                  />
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {(['A', 'B', 'C', 'D'] as const).map((optKey) => (
+                      <div key={optKey} className="flex items-center gap-2">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-xs font-bold ${
+                            q.correctOption === optKey
+                              ? 'bg-[#22C55E] text-[#05060A]'
+                              : 'bg-white/10 text-[#F4F6FA]'
+                          }`}
+                        >
+                          {optKey}
+                        </span>
+                        <input
+                          type="text"
+                          value={q.options[optKey]}
+                          aria-label={`Option ${optKey}`}
+                          onChange={(e) =>
+                            dispatch({
+                              type: 'R3_UPDATE_QUESTION',
+                              questionId: q.id,
+                              patch: {
+                                options: {
+                                  ...q.options,
+                                  [optKey]: e.target.value,
+                                },
+                              },
+                            })
+                          }
+                          className="h-8 flex-1 rounded-lg border border-white/12 bg-[#080C16] px-2.5 text-xs text-[#F4F6FA]"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={q.explanation ?? ''}
+                    placeholder="Optional explanation note..."
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'R3_UPDATE_QUESTION',
+                        questionId: q.id,
+                        patch: { explanation: e.target.value },
+                      })
+                    }
+                    className="h-8 w-full rounded-lg border border-white/12 bg-[#080C16] px-2.5 text-xs text-[#B8C1D4]"
+                  />
+                </div>
+              ))}
+          </div>
+        </div>
+      ) : null}
+
       {/* BACKUP & RESETS */}
       {editorTab === 'backup' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -877,6 +1076,8 @@ export function ContentEditorPanel() {
             dispatch({ type: 'R1_DELETE_QUESTION', questionId: deleteConfirm.id })
           } else if (deleteConfirm.type === 'r2') {
             dispatch({ type: 'R2_DELETE_QUESTION', questionId: deleteConfirm.id })
+          } else if (deleteConfirm.type === 'r3') {
+            dispatch({ type: 'R3_DELETE_QUESTION', questionId: deleteConfirm.id })
           } else if (deleteConfirm.type === 'reset-scores') {
             dispatch({ type: 'RESET_SCORES_ONLY' })
           } else if (deleteConfirm.type === 'factory-reset') {

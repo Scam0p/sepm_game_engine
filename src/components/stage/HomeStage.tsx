@@ -109,6 +109,9 @@ export function HomeStage({ onOpenHostPanel }: HomeStageProps) {
             Round 02: The Project Board
           </span>
           <span className="rounded border border-white/12 bg-[#0C111E] px-3 py-1">
+            Round 03: Trust Issues
+          </span>
+          <span className="rounded border border-white/12 bg-[#0C111E] px-3 py-1">
             Live Scorecard
           </span>
         </div>

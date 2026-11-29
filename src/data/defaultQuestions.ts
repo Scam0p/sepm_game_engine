@@ -3,6 +3,8 @@ import type {
   Round1Question,
   Round2Category,
   Round2Question,
+  Round3Question,
+  Round3RuntimeState,
   Team,
 } from '../types/game'
 
@@ -26,6 +28,7 @@ export function createDefaultTeams(count: 3 | 4 = 4): Team[] {
     ...team,
     round1Score: 0,
     round2Score: 0,
+    round3Score: 0,
   }))
 }
 
@@ -297,6 +300,201 @@ export const DEFAULT_ROUND2_QUESTIONS: Round2Question[] = [
   },
 ]
 
+export const DEFAULT_ROUND3_QUESTIONS: Round3Question[] = [
+  // Match 1 Question Set (6 Questions — alternating Team 1 & Team 2)
+  {
+    id: 'r3-m1-q1',
+    matchSet: 1,
+    prompt:
+      'In PERT estimation, which formula calculates the Expected Time (Te) using Optimistic (O), Most Likely (M), and Pessimistic (P) estimates?',
+    options: {
+      A: '(O + M + P) / 3',
+      B: '(O + 4M + P) / 6',
+      C: '(O + 2M + P) / 4',
+      D: '(P - O) / 6',
+    },
+    correctOption: 'B',
+    explanation: 'PERT weights the Most Likely estimate 4× over Optimistic and Pessimistic.',
+  },
+  {
+    id: 'r3-m1-q2',
+    matchSet: 1,
+    prompt:
+      'Which COCOMO II model is specifically designed for early prototyping and applications assembled from reusable GUI components?',
+    options: {
+      A: 'Post-Architecture Model',
+      B: 'Early Design Model',
+      C: 'Application Composition Model',
+      D: 'Basic Embedded Model',
+    },
+    correctOption: 'C',
+    explanation: 'Application Composition uses Object Points for rapid UI/prototype assembly.',
+  },
+  {
+    id: 'r3-m1-q3',
+    matchSet: 1,
+    prompt:
+      'A software project has Planned Value (PV) = $50,000 and Earned Value (EV) = $60,000. What is the Schedule Performance Index (SPI)?',
+    options: {
+      A: '0.83',
+      B: '1.00',
+      C: '1.20',
+      D: '1.50',
+    },
+    correctOption: 'C',
+    explanation: 'SPI = EV / PV = 60,000 / 50,000 = 1.20 (ahead of schedule).',
+  },
+  {
+    id: 'r3-m1-q4',
+    matchSet: 1,
+    prompt:
+      'In Function Point Analysis, how many General System Characteristics (GSCs) determine the Value Adjustment Factor (VAF)?',
+    options: {
+      A: '5 characteristics',
+      B: '10 characteristics',
+      C: '14 characteristics',
+      D: '17 characteristics',
+    },
+    correctOption: 'C',
+    explanation: '14 GSCs rated 0–5 produce TDI (0–70) for VAF = 0.65 + 0.01 × TDI.',
+  },
+  {
+    id: 'r3-m1-q5',
+    matchSet: 1,
+    prompt:
+      'Which Critical Path Method (CPM) metric measures how long an activity can be delayed without delaying the entire project end date?',
+    options: {
+      A: 'Total Float (Slack)',
+      B: 'Burn Rate',
+      C: 'Cost Variance',
+      D: 'Scope Baseline',
+    },
+    correctOption: 'A',
+    explanation: 'Total Float = Late Start - Early Start; critical path tasks have zero float.',
+  },
+  {
+    id: 'r3-m1-q6',
+    matchSet: 1,
+    prompt:
+      'Which risk response strategy involves moving legal or financial liability for a threat to an external vendor or insurer?',
+    options: {
+      A: 'Risk Acceptance',
+      B: 'Risk Avoidance',
+      C: 'Risk Mitigation',
+      D: 'Risk Transfer',
+    },
+    correctOption: 'D',
+    explanation: 'Risk Transfer shifts financial responsibility (e.g., fixed-price contract or insurance).',
+  },
+
+  // Match 2 Question Set (6 Questions — alternating Team 3 & Team 4)
+  {
+    id: 'r3-m2-q1',
+    matchSet: 2,
+    prompt:
+      'According to Parkinson’s Law in software scheduling, what tends to happen when a task is given an overly generous time buffer?',
+    options: {
+      A: 'Developers finish early and reduce scope',
+      B: 'Work expands to fill the time available for its completion',
+      C: 'Defect rates double automatically',
+      D: 'Velocity becomes predictable',
+    },
+    correctOption: 'B',
+    explanation: 'Parkinson’s Law warns that hidden buffers are often consumed without early delivery.',
+  },
+  {
+    id: 'r3-m2-q2',
+    matchSet: 2,
+    prompt:
+      'In Basic COCOMO, which mode fits a tightly constrained real-time flight-control or medical-device software system?',
+    options: {
+      A: 'Organic Mode',
+      B: 'Semi-Detached Mode',
+      C: 'Embedded Mode',
+      D: 'Agile Sprint Mode',
+    },
+    correctOption: 'C',
+    explanation: 'Embedded mode handles strict hardware, operational, and real-time constraints.',
+  },
+  {
+    id: 'r3-m2-q3',
+    matchSet: 2,
+    prompt:
+      'If a project risk has a 25% probability of occurring and a potential financial impact of $120,000, what is its Expected Monetary Value (Risk Exposure)?',
+    options: {
+      A: '$15,000',
+      B: '$30,000',
+      C: '$48,000',
+      D: '$90,000',
+    },
+    correctOption: 'B',
+    explanation: 'Risk Exposure = Probability × Impact = 0.25 × $120,000 = $30,000.',
+  },
+  {
+    id: 'r3-m2-q4',
+    matchSet: 2,
+    prompt:
+      'In Earned Value Management, when Cost Performance Index (CPI) is 0.75, what does that indicate about project spending?',
+    options: {
+      A: 'The project is 25% under budget',
+      B: 'The project is delivering only $0.75 of value per $1.00 spent',
+      C: 'The project is 75% complete',
+      D: 'Schedule variance is positive',
+    },
+    correctOption: 'B',
+    explanation: 'CPI < 1.0 indicates a cost overrun: EV is less than Actual Cost.',
+  },
+  {
+    id: 'r3-m2-q5',
+    matchSet: 2,
+    prompt:
+      'Why do Agile teams use the modified Fibonacci sequence (1, 2, 3, 5, 8, 13, 21) for Story Point estimation?',
+    options: {
+      A: 'To convert points directly into exact calendar hours',
+      B: 'To reflect increasing uncertainty as task size grows',
+      C: 'To limit sprint velocity to 21 points',
+      D: 'To calculate COCOMO effort multipliers',
+    },
+    correctOption: 'B',
+    explanation: 'Wider gaps between larger numbers prevent false precision on complex stories.',
+  },
+  {
+    id: 'r3-m2-q6',
+    matchSet: 2,
+    prompt:
+      'In a Work Breakdown Structure (WBS), what is the "100% Rule"?',
+    options: {
+      A: 'Every sprint must finish 100% of backlog items',
+      B: 'The WBS includes 100% of the work defined by the project scope and nothing outside it',
+      C: 'All developers work 100% on a single module',
+      D: '100% of risks must be avoided before coding begins',
+    },
+    correctOption: 'B',
+    explanation: 'Child elements at every WBS level must sum completely to 100% of their parent scope.',
+  },
+]
+
+export function createInitialRound3State(teams: Team[]): Round3RuntimeState {
+  const t1 = teams[0]?.id ?? 'team-1'
+  const t2 = teams[1]?.id ?? 'team-2'
+  const t3 = teams[2]?.id ?? teams[0]?.id ?? 'team-3'
+  const t4 = teams[3]?.id ?? teams[1]?.id ?? 'team-4'
+  return {
+    activeMatch: 1,
+    phase: 'quiz',
+    questionIndex: 0,
+    pot: 0,
+    selectedOption: null,
+    answerChecked: false,
+    lastAnswerCorrect: null,
+    match1Teams: [t1, t2],
+    match2Teams: [t3, t4],
+    teamADecision: null,
+    teamBDecision: null,
+    matchOutcomes: {},
+  }
+}
+
 export function createInitialGameState(): GameState {
   const teams = createDefaultTeams(4)
   return {
@@ -331,6 +529,11 @@ export function createInitialGameState(): GameState {
       resolutionOutcome: null,
       played: {},
     },
+    round3Questions: DEFAULT_ROUND3_QUESTIONS.map((q) => ({
+      ...q,
+      options: { ...q.options },
+    })),
+    round3: createInitialRound3State(teams),
     timer: {
       durationMs: 30000,
       baseRemainingMs: 30000,

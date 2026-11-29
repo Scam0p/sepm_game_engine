@@ -7,6 +7,7 @@ import { FinalRevealStage } from './components/stage/FinalRevealStage'
 import { HomeStage } from './components/stage/HomeStage'
 import { Round1Stage } from './components/stage/Round1Stage'
 import { Round2Stage } from './components/stage/Round2Stage'
+import { Round3Stage } from './components/stage/Round3Stage'
 import { RoundIntroStage } from './components/stage/RoundIntroStage'
 import { ScoreboardStage } from './components/stage/ScoreboardStage'
 import { useGame } from './store/gameContext'
@@ -52,6 +53,10 @@ function BroadcastStageRouter({
             {state.stage === 'round2-intro' ? <RoundIntroStage round={2} /> : null}
             {state.stage === 'round2' ? (
               <Round2Stage showInlineHostControls={showInlineHostControls} />
+            ) : null}
+            {state.stage === 'round3-intro' ? <RoundIntroStage round={3} /> : null}
+            {state.stage === 'round3' ? (
+              <Round3Stage showInlineHostControls={showInlineHostControls} />
             ) : null}
             {state.stage === 'scoreboard' ? <ScoreboardStage /> : null}
             {state.stage === 'final-reveal' ? <FinalRevealStage /> : null}

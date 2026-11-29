@@ -3,7 +3,7 @@ import { useGame } from '../../store/gameContext'
 import { AnimatedNumber } from './AnimatedNumber'
 
 interface TeamScoreStripProps {
-  roundScope?: 'round1' | 'round2' | 'total'
+  roundScope?: 'round1' | 'round2' | 'round3' | 'total'
   highlightTeamId?: string | null
   selectable?: boolean
   onSelectTeam?: (teamId: string) => void
@@ -27,14 +27,16 @@ export function TeamScoreStrip({
     >
       {state.teams.map((team) => {
         const isActive = team.id === activeId
+        const totalScore =
+          team.round1Score + team.round2Score + team.round3Score
         const shownScore =
           roundScope === 'round1'
             ? team.round1Score
             : roundScope === 'round2'
               ? team.round2Score
-              : team.round1Score + team.round2Score
-
-        const totalScore = team.round1Score + team.round2Score
+              : roundScope === 'round3'
+                ? team.round3Score
+                : totalScore
 
         const CardTag = selectable ? 'button' : 'div'
 

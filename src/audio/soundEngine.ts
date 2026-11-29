@@ -11,6 +11,8 @@ const SOUND_FILES: Record<SoundCue, string> = {
   timeout: '/sounds/timeout.wav',
   intro: '/sounds/intro.wav',
   winner: '/sounds/winner.wav',
+  lock: '/sounds/lock.wav',
+  suspense: '/sounds/suspense.wav',
 }
 
 class BroadcastSoundEngine {

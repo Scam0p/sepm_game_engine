@@ -87,8 +87,9 @@ export function FinalRevealStage() {
 
           {!isTie && winners[0] ? (
             <p className="mt-4 font-mono text-sm text-[#B8C1D4] tabular-nums">
-              Round 01: {winners[0].round1Score.toLocaleString('en-US')} pts • Round 02:{' '}
-              {winners[0].round2Score.toLocaleString('en-US')} pts
+              Round 01: {winners[0].round1Score.toLocaleString('en-US')} • Round 02:{' '}
+              {winners[0].round2Score.toLocaleString('en-US')} • Round 03:{' '}
+              {winners[0].round3Score.toLocaleString('en-US')}
             </p>
           ) : null}
         </div>
@@ -123,7 +124,7 @@ export function FinalRevealStage() {
                 {team.name}
               </div>
               <div className="mt-0.5 pl-2 font-mono text-xs text-[#B8C1D4] tabular-nums">
-                R1 {team.round1Score} • R2 {team.round2Score}
+                R1 {team.round1Score} • R2 {team.round2Score} • R3 {team.round3Score}
               </div>
             </div>
           ))}

@@ -72,11 +72,12 @@ export function ScoreboardStage() {
         </div>
 
         {/* Column Header */}
-        <div className="hidden grid-cols-[84px_1fr_140px_140px_180px_160px] items-center gap-4 px-6 font-mono text-xs font-bold tracking-[0.18em] text-[#B8C1D4] uppercase lg:grid">
+        <div className="hidden grid-cols-[72px_1fr_115px_115px_115px_165px_145px] items-center gap-4 px-6 font-mono text-xs font-bold tracking-[0.18em] text-[#B8C1D4] uppercase lg:grid">
           <span>Rank</span>
           <span>Team</span>
           <span className="text-right">Round 01</span>
           <span className="text-right">Round 02</span>
+          <span className="text-right">Round 03</span>
           <span className="text-right">Total Score</span>
           <span className="text-right">Difference</span>
         </div>
@@ -97,7 +98,7 @@ export function ScoreboardStage() {
                 key={team.id}
                 layout
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative grid grid-cols-1 items-center gap-4 rounded-2xl border px-5 py-4 sm:px-6 sm:py-5 lg:grid-cols-[84px_1fr_140px_140px_180px_160px] ${
+                className={`relative grid grid-cols-1 items-center gap-4 rounded-2xl border px-5 py-4 sm:px-6 sm:py-5 lg:grid-cols-[72px_1fr_115px_115px_115px_165px_145px] ${
                   isLeader
                     ? 'border-[#F5B82E] bg-[#161922]'
                     : 'border-white/12 bg-[#0C111E]'
@@ -137,7 +138,7 @@ export function ScoreboardStage() {
                   ) : null}
                 </div>
 
-                {/* Round 1 + Round 2 + Total (mobile & desktop aligned) */}
+                {/* Round 1 + Round 2 + Round 3 + Total */}
                 <div className="flex items-center justify-between gap-2 lg:block lg:text-right">
                   <span className="font-mono text-xs uppercase text-[#B8C1D4] lg:hidden">
                     Round 01
@@ -154,6 +155,16 @@ export function ScoreboardStage() {
                   </span>
                   <AnimatedNumber
                     value={team.round2Score}
+                    className="font-mono text-xl sm:text-2xl font-semibold text-[#B8C1D4]"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 lg:block lg:text-right">
+                  <span className="font-mono text-xs uppercase text-[#B8C1D4] lg:hidden">
+                    Round 03
+                  </span>
+                  <AnimatedNumber
+                    value={team.round3Score}
                     className="font-mono text-xl sm:text-2xl font-semibold text-[#B8C1D4]"
                   />
                 </div>
@@ -191,7 +202,7 @@ export function ScoreboardStage() {
 
         {/* Footer Rule Note */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4 font-mono text-xs text-[#B8C1D4]">
-          <span>TOTAL = ROUND 01 + ROUND 02</span>
+          <span>TOTAL = ROUND 01 + ROUND 02 + ROUND 03</span>
           <span>PROJECT SHOWDOWN • A POWERHOUSE PRODUCTION</span>
         </div>
       </div>

@@ -31,7 +31,7 @@ export function AudienceAudioUnlockBanner() {
     <button
       type="button"
       onClick={() => void soundEngine.unlock()}
-      className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0C111E]/95 px-3.5 py-2 text-xs font-medium text-[#F4F6FA] shadow-lg backdrop-blur transition-colors hover:border-[#F5B82E]"
+      className="fixed bottom-14 right-6 z-40 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#0C111E]/95 px-3.5 py-2 text-xs font-medium text-[#F4F6FA] shadow-lg backdrop-blur transition-colors hover:border-[#F5B82E]"
     >
       <Volume2 className="h-4 w-4 text-[#F5B82E]" />
       Click once to activate stage audio

@@ -1,6 +1,8 @@
 import {
   createDefaultTeams,
   createInitialGameState,
+  createInitialRound3State,
+  DEFAULT_ROUND3_QUESTIONS,
   TEAM_COLOR_PALETTE,
 } from '../data/defaultQuestions'
 import type {
@@ -11,12 +13,20 @@ import type {
   Round2Category,
   Round2PlayedRecord,
   Round2Question,
+  Round3Decision,
+  Round3MatchId,
+  Round3OptionKey,
+  Round3Question,
   ShowStage,
   SoundCue,
   Team,
   UndoEntry,
 } from '../types/game'
-import { computeRemainingMs, createId } from '../utils/gameHelpers'
+import {
+  computeRemainingMs,
+  createId,
+  resolveSplitOrStealPayout,
+} from '../utils/gameHelpers'
 
 export const STORAGE_KEY = 'project_showdown_state_v1'
 const MAX_UNDO_HISTORY = 50
@@ -30,8 +40,8 @@ export type GameAction =
   | { type: 'ADD_TEAM'; name?: string }
   | { type: 'UPDATE_TEAM'; teamId: string; patch: Partial<Pick<Team, 'name' | 'color'>> }
   | { type: 'REMOVE_TEAM'; teamId: string }
-  | { type: 'ADJUST_SCORE'; teamId: string; round: 'round1' | 'round2'; delta: number; reason?: string }
-  | { type: 'SET_TEAM_SCORE'; teamId: string; round: 'round1' | 'round2'; value: number; reason?: string }
+  | { type: 'ADJUST_SCORE'; teamId: string; round: 'round1' | 'round2' | 'round3'; delta: number; reason?: string }
+  | { type: 'SET_TEAM_SCORE'; teamId: string; round: 'round1' | 'round2' | 'round3'; value: number; reason?: string }
   | { type: 'UNDO_LAST_SCORE' }
   | { type: 'R1_SELECT_QUESTION'; index: number }
   | { type: 'R1_NEXT_QUESTION' }
@@ -59,7 +69,21 @@ export type GameAction =
   | { type: 'R2_ADD_QUESTION'; question: Omit<Round2Question, 'id'> }
   | { type: 'R2_UPDATE_QUESTION'; questionId: string; patch: Partial<Omit<Round2Question, 'id'>> }
   | { type: 'R2_DELETE_QUESTION'; questionId: string }
-  | { type: 'TIMER_START'; durationMs?: number; context?: 'round1' | 'round2' | 'custom' }
+  | { type: 'R3_START_MATCH'; matchId: Round3MatchId }
+  | { type: 'R3_SET_MATCH_TEAMS'; matchId: Round3MatchId; teamAId: string; teamBId: string }
+  | { type: 'R3_LOCK_OPTION'; option: Round3OptionKey }
+  | { type: 'R3_SUBMIT_ANSWER'; option?: Round3OptionKey }
+  | { type: 'R3_TIMEOUT_NO_ANSWER' }
+  | { type: 'R3_NEXT_QUESTION' }
+  | { type: 'R3_OPEN_SPLIT_STEAL' }
+  | { type: 'R3_SET_DECISION'; side: 'A' | 'B'; decision: Round3Decision }
+  | { type: 'R3_REVEAL_DECISIONS' }
+  | { type: 'R3_SHOW_SUMMARY' }
+  | { type: 'R3_RESET_ROUND' }
+  | { type: 'R3_UPDATE_QUESTION'; questionId: string; patch: Partial<Omit<Round3Question, 'id'>> }
+  | { type: 'R3_ADD_QUESTION'; question: Omit<Round3Question, 'id'> }
+  | { type: 'R3_DELETE_QUESTION'; questionId: string }
+  | { type: 'TIMER_START'; durationMs?: number; context?: GameState['timer']['context'] }
   | { type: 'TIMER_PAUSE' }
   | { type: 'TIMER_RESUME' }
   | { type: 'TIMER_RESET'; durationMs?: number }
@@ -72,6 +96,7 @@ export type GameAction =
         round1Questions?: Round1Question[]
         round2Categories?: Round2Category[]
         round2Questions?: Round2Question[]
+        round3Questions?: Round3Question[]
         teams?: Team[]
       }
     }
@@ -94,6 +119,28 @@ export function isValidGameState(raw: unknown): raw is GameState {
   )
 }
 
+function hydrateGameState(raw: GameState): GameState {
+  const teams = raw.teams.map((t) => ({
+    ...t,
+    round3Score: typeof t.round3Score === 'number' ? t.round3Score : 0,
+  }))
+  const round3Questions =
+    Array.isArray(raw.round3Questions) && raw.round3Questions.length > 0
+      ? raw.round3Questions
+      : DEFAULT_ROUND3_QUESTIONS.map((q) => ({ ...q, options: { ...q.options } }))
+  const round3 =
+    raw.round3 && typeof raw.round3 === 'object'
+      ? raw.round3
+      : createInitialRound3State(teams)
+
+  return {
+    ...raw,
+    teams,
+    round3Questions,
+    round3,
+  }
+}
+
 export function loadPersistedState(): GameState {
   if (typeof window === 'undefined') return createInitialGameState()
   try {
@@ -101,7 +148,7 @@ export function loadPersistedState(): GameState {
     if (!raw) return createInitialGameState()
     const parsed: unknown = JSON.parse(raw)
     if (isValidGameState(parsed)) {
-      return parsed
+      return hydrateGameState(parsed)
     }
   } catch {
     // Fallback cleanly
@@ -134,6 +181,14 @@ function pushUndo(
       ? { ...entry.round2PlayedSnapshot }
       : undefined,
     round1AwardedSnapshot: entry.round1AwardedSnapshot,
+    round3Snapshot: entry.round3Snapshot
+      ? {
+          ...entry.round3Snapshot,
+          match1Teams: [...entry.round3Snapshot.match1Teams] as [string, string],
+          match2Teams: [...entry.round3Snapshot.match2Teams] as [string, string],
+          matchOutcomes: { ...entry.round3Snapshot.matchOutcomes },
+        }
+      : undefined,
   }
   return [next, ...state.undoStack].slice(0, MAX_UNDO_HISTORY)
 }
@@ -164,6 +219,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           startedAt: null,
           status: 'idle',
           context: 'round1',
+        }
+      } else if (
+        nextStage === 'round3' &&
+        state.timer.context !== 'round3-quiz' &&
+        state.timer.context !== 'round3-decision'
+      ) {
+        nextTimer = {
+          durationMs: 20000,
+          baseRemainingMs: 20000,
+          startedAt: null,
+          status: 'idle',
+          context: 'round3-quiz',
         }
       }
       next = withSound(
@@ -219,6 +286,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         color: TEAM_COLOR_PALETTE[idx % TEAM_COLOR_PALETTE.length],
         round1Score: 0,
         round2Score: 0,
+        round3Score: 0,
       }
       next = { ...state, teams: [...state.teams, newTeam] }
       break
@@ -246,8 +314,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'ADJUST_SCORE': {
       const target = state.teams.find((t) => t.id === action.teamId)
       if (!target || action.delta === 0) return state
+      const rLabel =
+        action.round === 'round1' ? 'R1' : action.round === 'round2' ? 'R2' : 'R3'
       const undoStack = pushUndo(state, {
-        description: `${action.delta > 0 ? '+' : ''}${action.delta} pts (${action.round === 'round1' ? 'R1' : 'R2'}) — ${target.name}${action.reason ? ` (${action.reason})` : ''}`,
+        description: `${action.delta > 0 ? '+' : ''}${action.delta} pts (${rLabel}) — ${target.name}${action.reason ? ` (${action.reason})` : ''}`,
         teamsSnapshot: state.teams,
       })
       const teams = state.teams.map((t) => {
@@ -255,7 +325,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         if (action.round === 'round1') {
           return { ...t, round1Score: Math.max(0, t.round1Score + action.delta) }
         }
-        return { ...t, round2Score: Math.max(0, t.round2Score + action.delta) }
+        if (action.round === 'round2') {
+          return { ...t, round2Score: Math.max(0, t.round2Score + action.delta) }
+        }
+        return { ...t, round3Score: Math.max(0, t.round3Score + action.delta) }
       })
       next = withSound({ ...state, teams, undoStack }, 'score')
       break
@@ -265,14 +338,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const target = state.teams.find((t) => t.id === action.teamId)
       if (!target) return state
       const cleanVal = Math.max(0, Math.round(action.value))
+      const rLabel =
+        action.round === 'round1' ? 'R1' : action.round === 'round2' ? 'R2' : 'R3'
       const undoStack = pushUndo(state, {
-        description: `Set ${action.round === 'round1' ? 'R1' : 'R2'} score to ${cleanVal} — ${target.name}`,
+        description: `Set ${rLabel} score to ${cleanVal} — ${target.name}`,
         teamsSnapshot: state.teams,
       })
       const teams = state.teams.map((t) => {
         if (t.id !== action.teamId) return t
         if (action.round === 'round1') return { ...t, round1Score: cleanVal }
-        return { ...t, round2Score: cleanVal }
+        if (action.round === 'round2') return { ...t, round2Score: cleanVal }
+        return { ...t, round3Score: cleanVal }
       })
       next = withSound({ ...state, teams, undoStack }, 'score')
       break
@@ -299,6 +375,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
                 },
               }
             : state.round1,
+        round3: latest.round3Snapshot
+          ? {
+              ...latest.round3Snapshot,
+              match1Teams: [...latest.round3Snapshot.match1Teams] as [string, string],
+              match2Teams: [...latest.round3Snapshot.match2Teams] as [string, string],
+              matchOutcomes: { ...latest.round3Snapshot.matchOutcomes },
+            }
+          : state.round3,
         undoStack: rest,
       }
       break
@@ -865,6 +949,391 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       break
     }
 
+    // Round 3 — TRUST ISSUES
+    case 'R3_START_MATCH': {
+      const pair =
+        action.matchId === 1 ? state.round3.match1Teams : state.round3.match2Teams
+      const firstTeamId = state.teams.some((t) => t.id === pair[0])
+        ? pair[0]
+        : (state.teams[0]?.id ?? '')
+      next = withSound(
+        {
+          ...state,
+          stage: 'round3',
+          activeTeamId: firstTeamId,
+          round3: {
+            ...state.round3,
+            activeMatch: action.matchId,
+            phase: 'quiz',
+            questionIndex: 0,
+            pot: 0,
+            selectedOption: null,
+            answerChecked: false,
+            lastAnswerCorrect: null,
+            teamADecision: null,
+            teamBDecision: null,
+          },
+          timer: {
+            durationMs: 20000,
+            baseRemainingMs: 20000,
+            startedAt: Date.now(),
+            status: 'running',
+            context: 'round3-quiz',
+          },
+        },
+        'intro',
+      )
+      break
+    }
+
+    case 'R3_SET_MATCH_TEAMS': {
+      next = {
+        ...state,
+        round3: {
+          ...state.round3,
+          match1Teams:
+            action.matchId === 1
+              ? [action.teamAId, action.teamBId]
+              : state.round3.match1Teams,
+          match2Teams:
+            action.matchId === 2
+              ? [action.teamAId, action.teamBId]
+              : state.round3.match2Teams,
+        },
+      }
+      break
+    }
+
+    case 'R3_LOCK_OPTION': {
+      if (state.round3.phase !== 'quiz' || state.round3.answerChecked) {
+        return state
+      }
+      next = withSound(
+        {
+          ...state,
+          round3: {
+            ...state.round3,
+            selectedOption: action.option,
+          },
+        },
+        'lock',
+      )
+      break
+    }
+
+    case 'R3_SUBMIT_ANSWER': {
+      if (state.round3.phase !== 'quiz' || state.round3.answerChecked) {
+        return state
+      }
+      const matchQuestions = state.round3Questions.filter(
+        (q) => q.matchSet === state.round3.activeMatch,
+      )
+      const currentQ = matchQuestions[state.round3.questionIndex]
+      const chosen = action.option ?? state.round3.selectedOption
+      if (!currentQ || !chosen) return state
+
+      const isCorrect = chosen === currentQ.correctOption
+      const nextPot = isCorrect
+        ? Math.min(600, state.round3.pot + 100)
+        : state.round3.pot
+
+      next = withSound(
+        {
+          ...state,
+          round3: {
+            ...state.round3,
+            selectedOption: chosen,
+            answerChecked: true,
+            lastAnswerCorrect: isCorrect,
+            pot: nextPot,
+          },
+          timer: {
+            ...state.timer,
+            baseRemainingMs: computeRemainingMs(state.timer),
+            startedAt: null,
+            status: 'paused',
+          },
+        },
+        isCorrect ? 'correct' : 'wrong',
+      )
+      break
+    }
+
+    case 'R3_TIMEOUT_NO_ANSWER': {
+      if (state.round3.phase !== 'quiz' || state.round3.answerChecked) {
+        return state
+      }
+      next = withSound(
+        {
+          ...state,
+          round3: {
+            ...state.round3,
+            answerChecked: true,
+            lastAnswerCorrect: false,
+          },
+          timer: {
+            ...state.timer,
+            baseRemainingMs: 0,
+            startedAt: null,
+            status: 'expired',
+          },
+        },
+        'wrong',
+      )
+      break
+    }
+
+    case 'R3_NEXT_QUESTION': {
+      if (state.round3.phase !== 'quiz') return state
+      const matchQuestions = state.round3Questions.filter(
+        (q) => q.matchSet === state.round3.activeMatch,
+      )
+      const maxIndex = Math.max(0, Math.min(6, matchQuestions.length) - 1)
+      const nextIdx = state.round3.questionIndex + 1
+
+      if (nextIdx > maxIndex) {
+        next = withSound(
+          {
+            ...state,
+            round3: {
+              ...state.round3,
+              phase: 'pot-ready',
+              selectedOption: null,
+              answerChecked: false,
+              lastAnswerCorrect: null,
+            },
+            timer: {
+              durationMs: 30000,
+              baseRemainingMs: 30000,
+              startedAt: null,
+              status: 'idle',
+              context: 'round3-decision',
+            },
+          },
+          'suspense',
+        )
+        break
+      }
+
+      const pair =
+        state.round3.activeMatch === 1
+          ? state.round3.match1Teams
+          : state.round3.match2Teams
+      const nextTurnTeamId = nextIdx % 2 === 0 ? pair[0] : pair[1]
+
+      next = withSound(
+        {
+          ...state,
+          activeTeamId: nextTurnTeamId,
+          round3: {
+            ...state.round3,
+            questionIndex: nextIdx,
+            selectedOption: null,
+            answerChecked: false,
+            lastAnswerCorrect: null,
+          },
+          timer: {
+            durationMs: 20000,
+            baseRemainingMs: 20000,
+            startedAt: Date.now(),
+            status: 'running',
+            context: 'round3-quiz',
+          },
+        },
+        'reveal',
+      )
+      break
+    }
+
+    case 'R3_OPEN_SPLIT_STEAL': {
+      next = withSound(
+        {
+          ...state,
+          round3: {
+            ...state.round3,
+            phase: 'split-or-steal',
+            teamADecision: null,
+            teamBDecision: null,
+          },
+          timer: {
+            durationMs: 30000,
+            baseRemainingMs: 30000,
+            startedAt: Date.now(),
+            status: 'running',
+            context: 'round3-decision',
+          },
+        },
+        'suspense',
+      )
+      break
+    }
+
+    case 'R3_SET_DECISION': {
+      if (state.round3.phase !== 'split-or-steal') return state
+      next = withSound(
+        {
+          ...state,
+          round3: {
+            ...state.round3,
+            teamADecision:
+              action.side === 'A' ? action.decision : state.round3.teamADecision,
+            teamBDecision:
+              action.side === 'B' ? action.decision : state.round3.teamBDecision,
+          },
+        },
+        'lock',
+      )
+      break
+    }
+
+    case 'R3_REVEAL_DECISIONS': {
+      const { teamADecision, teamBDecision, activeMatch, pot } = state.round3
+      if (!teamADecision || !teamBDecision) return state
+      const [teamAId, teamBId] =
+        activeMatch === 1 ? state.round3.match1Teams : state.round3.match2Teams
+      const teamA = state.teams.find((t) => t.id === teamAId)
+      const teamB = state.teams.find((t) => t.id === teamBId)
+      if (!teamA || !teamB) return state
+
+      const payout = resolveSplitOrStealPayout(pot, teamADecision, teamBDecision)
+      const outcome = {
+        matchId: activeMatch,
+        teamAId,
+        teamBId,
+        potAmount: pot,
+        teamADecision,
+        teamBDecision,
+        teamAAwarded: payout.teamAAwarded,
+        teamBAwarded: payout.teamBAwarded,
+        outcomeType: payout.outcomeType,
+      }
+
+      const undoStack = pushUndo(state, {
+        description: `R3 Match ${activeMatch}: ${teamA.name} (${teamADecision.toUpperCase()}) +${payout.teamAAwarded} / ${teamB.name} (${teamBDecision.toUpperCase()}) +${payout.teamBAwarded} PC`,
+        teamsSnapshot: state.teams,
+        round3Snapshot: state.round3,
+      })
+
+      const teams = state.teams.map((t) => {
+        if (t.id === teamAId) {
+          return { ...t, round3Score: t.round3Score + payout.teamAAwarded }
+        }
+        if (t.id === teamBId) {
+          return { ...t, round3Score: t.round3Score + payout.teamBAwarded }
+        }
+        return t
+      })
+
+      const cue: SoundCue =
+        payout.outcomeType === 'mutual-split'
+          ? 'winner'
+          : payout.outcomeType === 'mutual-steal'
+            ? 'wrong'
+            : 'steal'
+
+      next = withSound(
+        {
+          ...state,
+          teams,
+          undoStack,
+          round3: {
+            ...state.round3,
+            phase: 'revealed',
+            matchOutcomes: {
+              ...state.round3.matchOutcomes,
+              [activeMatch]: outcome,
+            },
+          },
+          timer: {
+            ...state.timer,
+            baseRemainingMs: computeRemainingMs(state.timer),
+            startedAt: null,
+            status: 'paused',
+          },
+        },
+        cue,
+      )
+      break
+    }
+
+    case 'R3_SHOW_SUMMARY': {
+      next = withSound(
+        {
+          ...state,
+          stage: 'round3',
+          round3: {
+            ...state.round3,
+            phase: 'summary',
+          },
+          timer: {
+            ...state.timer,
+            startedAt: null,
+            status: 'idle',
+          },
+        },
+        'score',
+      )
+      break
+    }
+
+    case 'R3_RESET_ROUND': {
+      const freshR3 = createInitialRound3State(state.teams)
+      next = {
+        ...state,
+        round3: {
+          ...freshR3,
+          match1Teams: state.round3.match1Teams,
+          match2Teams: state.round3.match2Teams,
+        },
+        timer: {
+          durationMs: 20000,
+          baseRemainingMs: 20000,
+          startedAt: null,
+          status: 'idle',
+          context: 'round3-quiz',
+        },
+      }
+      break
+    }
+
+    case 'R3_UPDATE_QUESTION': {
+      next = {
+        ...state,
+        round3Questions: state.round3Questions.map((q) =>
+          q.id === action.questionId ? { ...q, ...action.patch } : q,
+        ),
+      }
+      break
+    }
+
+    case 'R3_ADD_QUESTION': {
+      const created: Round3Question = {
+        ...action.question,
+        id: createId('r3-q'),
+      }
+      next = {
+        ...state,
+        round3Questions: [...state.round3Questions, created],
+      }
+      break
+    }
+
+    case 'R3_DELETE_QUESTION': {
+      const target = state.round3Questions.find((q) => q.id === action.questionId)
+      if (!target) return state
+      const sameSetCount = state.round3Questions.filter(
+        (q) => q.matchSet === target.matchSet,
+      ).length
+      if (sameSetCount <= 1) return state
+      next = {
+        ...state,
+        round3Questions: state.round3Questions.filter(
+          (q) => q.id !== action.questionId,
+        ),
+      }
+      break
+    }
+
     case 'TIMER_START': {
       const durationMs = action.durationMs ?? state.timer.durationMs
       next = {
@@ -953,13 +1422,20 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'IMPORT_GAME_DATA': {
+      const nextTeams = action.payload.teams
+        ? action.payload.teams.map((t) => ({
+            ...t,
+            round3Score: typeof t.round3Score === 'number' ? t.round3Score : 0,
+          }))
+        : state.teams
       next = {
         ...state,
         round1Questions: action.payload.round1Questions ?? state.round1Questions,
         round2Categories:
           action.payload.round2Categories ?? state.round2Categories,
         round2Questions: action.payload.round2Questions ?? state.round2Questions,
-        teams: action.payload.teams ?? state.teams,
+        round3Questions: action.payload.round3Questions ?? state.round3Questions,
+        teams: nextTeams,
         round1: {
           ...state.round1,
           currentQuestionIndex: 0,
@@ -979,19 +1455,22 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           resolutionOutcome: null,
           played: {},
         },
+        round3: createInitialRound3State(nextTeams),
       }
       break
     }
 
     case 'RESET_SCORES_ONLY': {
+      const resetTeams = state.teams.map((t) => ({
+        ...t,
+        round1Score: 0,
+        round2Score: 0,
+        round3Score: 0,
+      }))
       next = {
         ...state,
-        teams: state.teams.map((t) => ({
-          ...t,
-          round1Score: 0,
-          round2Score: 0,
-        })),
-        activeTeamId: state.teams[0]?.id ?? '',
+        teams: resetTeams,
+        activeTeamId: resetTeams[0]?.id ?? '',
         round1: {
           currentQuestionIndex: 0,
           revealedSlotIds: [],
@@ -1010,6 +1489,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           resolutionOutcome: null,
           played: {},
         },
+        round3: createInitialRound3State(resetTeams),
         undoStack: [],
         stage: 'home',
       }

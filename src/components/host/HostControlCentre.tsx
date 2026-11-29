@@ -17,13 +17,14 @@ import { PowerhouseMark } from '../shared/PowerhouseMark'
 import { ContentEditorPanel } from './ContentEditorPanel'
 import { Round1HostPanel } from './Round1HostPanel'
 import { Round2HostPanel } from './Round2HostPanel'
+import { Round3HostPanel } from './Round3HostPanel'
 import { TeamsScorePanel } from './TeamsScorePanel'
 
 interface HostControlCentreProps {
   onReturnToStage?: () => void
 }
 
-type HostTab = 'round1' | 'round2' | 'teams' | 'editor'
+type HostTab = 'round1' | 'round2' | 'round3' | 'teams' | 'editor'
 
 const STAGE_ACTIONS: Array<{ stage: ShowStage; label: string }> = [
   { stage: 'home', label: 'Home' },
@@ -31,6 +32,8 @@ const STAGE_ACTIONS: Array<{ stage: ShowStage; label: string }> = [
   { stage: 'round1', label: 'Round 01' },
   { stage: 'round2-intro', label: 'R2 Intro' },
   { stage: 'round2', label: 'Round 02' },
+  { stage: 'round3-intro', label: 'R3 Intro' },
+  { stage: 'round3', label: 'Round 03' },
   { stage: 'scoreboard', label: 'Scoreboard' },
   { stage: 'final-reveal', label: 'Winner Reveal' },
 ]
@@ -47,6 +50,7 @@ export function HostControlCentre({ onReturnToStage }: HostControlCentreProps) {
 
   const [activeTab, setActiveTab] = useState<HostTab>(() => {
     if (state.stage === 'round2' || state.stage === 'round2-intro') return 'round2'
+    if (state.stage === 'round3' || state.stage === 'round3-intro') return 'round3'
     if (state.stage === 'scoreboard' || state.stage === 'final-reveal') return 'teams'
     return 'round1'
   })
@@ -177,7 +181,9 @@ export function HostControlCentre({ onReturnToStage }: HostControlCentreProps) {
                 type="button"
                 onClick={() => {
                   const cue =
-                    item.stage === 'round1-intro' || item.stage === 'round2-intro'
+                    item.stage === 'round1-intro' ||
+                    item.stage === 'round2-intro' ||
+                    item.stage === 'round3-intro'
                       ? 'intro'
                       : item.stage === 'final-reveal'
                         ? 'winner'
@@ -190,6 +196,11 @@ export function HostControlCentre({ onReturnToStage }: HostControlCentreProps) {
                     item.stage === 'round2-intro'
                   ) {
                     setActiveTab('round2')
+                  } else if (
+                    item.stage === 'round3' ||
+                    item.stage === 'round3-intro'
+                  ) {
+                    setActiveTab('round3')
                   } else if (
                     item.stage === 'scoreboard' ||
                     item.stage === 'final-reveal'
@@ -222,6 +233,7 @@ export function HostControlCentre({ onReturnToStage }: HostControlCentreProps) {
             {[
               { id: 'round1' as const, label: 'Round 01 • The Crowd Knows', icon: SlidersHorizontal },
               { id: 'round2' as const, label: 'Round 02 • The Project Board', icon: Trophy },
+              { id: 'round3' as const, label: 'Round 03 • Trust Issues', icon: Trophy },
               { id: 'teams' as const, label: 'Teams & Scorecard', icon: Users },
               { id: 'editor' as const, label: 'Question & Answer Editor', icon: SlidersHorizontal },
             ].map((tab) => {
@@ -249,6 +261,7 @@ export function HostControlCentre({ onReturnToStage }: HostControlCentreProps) {
 
           {activeTab === 'round1' ? <Round1HostPanel /> : null}
           {activeTab === 'round2' ? <Round2HostPanel /> : null}
+          {activeTab === 'round3' ? <Round3HostPanel /> : null}
           {activeTab === 'teams' ? <TeamsScorePanel /> : null}
           {activeTab === 'editor' ? <ContentEditorPanel /> : null}
         </div>
@@ -286,7 +299,7 @@ export function HostControlCentre({ onReturnToStage }: HostControlCentreProps) {
                       {t.totalScore}
                     </div>
                     <div className="font-mono text-[10px] text-[#B8C1D4] tabular-nums">
-                      R1:{t.round1Score} R2:{t.round2Score}
+                      R1:{t.round1Score} R2:{t.round2Score} R3:{t.round3Score}
                     </div>
                   </div>
                 </div>

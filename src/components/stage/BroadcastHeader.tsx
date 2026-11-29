@@ -25,6 +25,8 @@ const STAGE_LABELS: Record<ShowStage, string> = {
   round1: 'Round 01 • The Crowd Knows',
   'round2-intro': 'Round 02 Intro',
   round2: 'Round 02 • The Project Board',
+  'round3-intro': 'Round 03 Intro',
+  round3: 'Round 03 • Trust Issues',
   scoreboard: 'Live Scorecard',
   'final-reveal': 'Final Results',
 }
@@ -121,6 +123,12 @@ export function BroadcastHeader({
       label: 'Round 02 – The Project Board',
       stage: 'round2',
       active: state.stage === 'round2' || state.stage === 'round2-intro',
+    },
+    {
+      id: 'r3',
+      label: 'Round 03 – Trust Issues',
+      stage: 'round3',
+      active: state.stage === 'round3' || state.stage === 'round3-intro',
     },
     {
       id: 'sb',

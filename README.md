@@ -2,7 +2,7 @@
 
 **Tagline:** *Think smart. Take risks. Trust nobody.*
 
-Live interactive television-style quiz and game-show application engineered for classroom projection, dual-window Host/Audience synchronization, and 100% offline-first operation.
+Live interactive television-style quiz and game-show application featuring **Round 01 (The Crowd Knows)**, **Round 02 (The Project Board)**, **Round 03 (Trust Issues)**, and a live broadcast **Scorecard & Final Winner Reveal**, engineered for classroom projection, dual-window Host/Audience synchronization, and 100% offline-first operation.
 
 ---
 
